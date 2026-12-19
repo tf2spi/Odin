@@ -24,7 +24,7 @@ gb_internal void build_temp_cleanup(void) {
 	for (String const &file : build_temp_files) {
 		gb_file_remove(cast(char const *)file.text);
 	}
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	String16 wdir = string_to_win32_path(heap_allocator(), build_temp_dir_path);
 	RemoveDirectoryW(cast(wchar_t *)wdir.text);
 	gb_free(heap_allocator(), wdir.text);
@@ -54,7 +54,7 @@ gb_internal String build_temp_file(String name) {
 			candidate = gb_string_append_length(candidate, base.text, base.len);
 			candidate = gb_string_append_fmt(candidate, "%sodin-%016llx-%u", sep, cast(unsigned long long)output_hash, attempt);
 			String s = make_string(cast(u8 *)candidate, gb_string_length(candidate));
-		#if defined(GB_SYSTEM_WINDOWS)
+		#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 			String16 wdir = string_to_win32_path(heap_allocator(), s);
 			bool created = CreateDirectoryW(cast(wchar_t *)wdir.text, nullptr) != 0;
 			bool exists  = !created && GetLastError() == ERROR_ALREADY_EXISTS;
@@ -71,7 +71,7 @@ gb_internal String build_temp_file(String name) {
 				break;
 			}
 		}
-	#if !defined(GB_SYSTEM_WINDOWS)
+	#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 		if (dir.len == 0) {
 			gbString candidate = gb_string_make(heap_allocator(), "");
 			candidate = gb_string_append_length(candidate, base.text, base.len);
@@ -97,7 +97,7 @@ gb_internal String build_temp_file(String name) {
 }
 
 gb_internal bool is_executable_file(String path) {
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	String16 wpath = string_to_win32_path(temporary_allocator(), path);
 	DWORD attributes = GetFileAttributesW(cast(wchar_t *)wpath.text);
 	return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
@@ -109,7 +109,7 @@ gb_internal bool is_executable_file(String path) {
 }
 
 gb_internal String find_in_search_path(String name, char const *var = "PATH") {
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	char const separator = ';';
 	wchar_t const *wvar = cast(wchar_t const *)string_to_string16(temporary_allocator(), make_string_c(var)).text;
 	DWORD cap = GetEnvironmentVariableW(wvar, nullptr, 0);
@@ -133,7 +133,7 @@ gb_internal String find_in_search_path(String name, char const *var = "PATH") {
 		}
 		String entry = substring(env, 0, end);
 		env = substring(env, gb_min(end+1, env.len), env.len);
-	#if defined(GB_SYSTEM_WINDOWS)
+	#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 		if (entry.len >= 2 && entry[0] == '"' && entry[entry.len-1] == '"') {
 			entry = substring(entry, 1, entry.len-1);
 		}
@@ -201,7 +201,7 @@ struct LinkToolInfo {
 	char const *url;
 };
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	#define LINK_TOOL_HOST(windows, darwin, unix) windows
 	#define LINK_TOOL_EXE(name) name ".exe"
 #elif defined(GB_SYSTEM_OSX)
@@ -209,7 +209,11 @@ struct LinkToolInfo {
 	#define LINK_TOOL_EXE(name) name
 #else
 	#define LINK_TOOL_HOST(windows, darwin, unix) unix
+	#if defined(GB_SYSTEM_CYGWIN)
+	#define LINK_TOOL_EXE(name) name ".exe"
+	#else
 	#define LINK_TOOL_EXE(name) name
+	#endif
 #endif
 
 #define LINK_TOOL_ODIN_OR_PATH(bin_dir, file) LINK_TOOL_HOST(LinkToolDir_Odin, LinkToolDir_PATH, LinkToolDir_PATH), LINK_TOOL_HOST("bin\\" bin_dir file ".exe", file, file)
@@ -325,7 +329,7 @@ gb_internal String link_tool_dir(BuildContext *bc, LinkTool t) {
 	case LinkToolDir_Win_SDK_Lib: return path_to_string(permanent_allocator(), bc->build_paths[BuildPath_Win_SDK_UM_Lib]);
 	case LinkToolDir_Clang: {
 		String clang = link_tool_find(bc, selected_subtarget == Subtarget_Android ? LinkTool_android_clang : LinkTool_clang);
-	#if !defined(GB_SYSTEM_WINDOWS)
+	#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 		if (char *real = realpath(alloc_cstring(temporary_allocator(), clang), nullptr)) {
 			clang = copy_string(permanent_allocator(), make_string_c(real));
 			free(real);
@@ -384,7 +388,7 @@ gb_internal bool link_tool_require(BuildContext *bc, LinkTool t, String *quoted_
 
 gb_internal bool linker_section_name(BuildContext *bc, String *name) {
 	switch (bc->linker_choice) {
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	case Linker_Default:  *name = str_lit("rad-link");  return true;
 	case Linker_radlink:  *name = str_lit("radlink");   return true;
 #else
@@ -482,7 +486,7 @@ gb_internal i32 system_exec_msvc_linker_app(char const *name, char const *fmt, .
 	isize cmd_len = gb_snprintf_va(cmd, cmd_cap-1, fmt, va) - 1;
 	va_end(va);
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	// NOTE(bill, 2026-10-03): CreateProcessW limits the command line to 32767 UTF-16 code units so we need to pass the arguments into a response file
 	if (cmd_len >= 32767 && !build_context.print_linker_flags) {
 		char const *exe_end = cmd[0] == '"' ? gb_char_first_occurence(cmd+1, '"') : nullptr;
@@ -686,7 +690,7 @@ gb_internal i32 linker_stage(LinkerData *gen) {
 	} else {
 try_cross_linking:;
 
-	#if defined(GB_SYSTEM_WINDOWS)
+	#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 		bool is_windows = build_context.metrics.os == TargetOs_windows || is_windows_cross;
 	#else
 		bool is_windows = is_windows_cross;
@@ -735,7 +739,7 @@ try_cross_linking:;
 			string_set_init(&asm_files, 64);
 			defer (string_set_destroy(&asm_files));
 
-		#if !defined(GB_SYSTEM_WINDOWS)
+		#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 			StringMap<String> libs_normalized = {};
 			string_map_init(&libs_normalized);
 			defer (string_map_destroy(&libs_normalized));
@@ -779,7 +783,7 @@ try_cross_linking:;
 						continue;
 					}
 
-				#if defined(GB_SYSTEM_WINDOWS)
+				#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 					lib = copy_string(temporary_allocator(), lib);
 					string_to_lower(&lib);
 				#else

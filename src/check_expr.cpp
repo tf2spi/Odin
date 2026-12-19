@@ -11228,7 +11228,7 @@ struct TypeAndToken {
 	Token token;
 };
 
-typedef PtrMap<uintptr, TypeAndToken> SeenMap;
+typedef PtrMap<uintptr_t, TypeAndToken> SeenMap;
 
 gb_internal void add_constant_switch_case(CheckerContext *ctx, SeenMap *seen, Operand operand, bool use_expr = true) {
 	if (operand.mode != Addressing_Constant) {

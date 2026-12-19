@@ -178,12 +178,12 @@ gb_internal i32 system_exec_command_line_app(char const *name, char const *fmt, 
 	return exit_code;
 }
 
-#if !defined(GB_SYSTEM_WINDOWS)
+#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 #include <spawn.h>
 extern char **environ;
 #endif
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 BOOL WINAPI run_subprocess_ctrl_c_handler(DWORD signal) {
 	switch (signal) {
 	case CTRL_C_EVENT:
@@ -337,7 +337,7 @@ int run_subprocess(const char *name, const char **args, bool honor_path, int *te
 }
 #endif
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 #define popen _popen
 #define pclose _pclose
 #endif
@@ -4335,7 +4335,7 @@ int main(int arg_count, char const **arg_ptr) {
 	isize double_dash_pos = -1;
 	wchar_t *after_double_dash_raw = nullptr;
 	Array<String> args = setup_args(arg_count, arg_ptr, &double_dash_pos, &after_double_dash_raw);
-#if !defined(GB_SYSTEM_WINDOWS)
+#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 	Array<String> run_args = array_make<String>(heap_allocator(), 0, arg_count);
 	defer (array_free(&run_args));
 #endif
@@ -4346,7 +4346,7 @@ int main(int arg_count, char const **arg_ptr) {
 
 	for_array(i, args) {
 		if (args[i] == "--") {
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 			GB_ASSERT(double_dash_pos == i);
 #endif
 			double_dash_pos = i;
@@ -4401,7 +4401,7 @@ int main(int arg_count, char const **arg_ptr) {
 				return 1;
 			}
 
-#if !defined(GB_SYSTEM_WINDOWS)
+#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 			for(isize i = double_dash_pos+1; i < args.count; ++i) {
 				array_add(&run_args, args[i]);
 			}
@@ -4676,7 +4676,7 @@ int main(int arg_count, char const **arg_ptr) {
 	// 	return 1;
 	// }
 
-#if !defined(GB_SYSTEM_WINDOWS)
+#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 	if (build_context.metrics.os == TargetOs_windows && build_context.windows_sdk_root.len == 0 &&
 	    (build_context.command_kind & Command__does_build) != 0) {
 		switch (build_context.build_mode) {
@@ -5071,7 +5071,7 @@ end_of_code_gen:;
 		String exe_name = path_to_string(heap_allocator(), build_context.build_paths[BuildPath_Output]);
 		defer (gb_free(heap_allocator(), exe_name.text));
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 		int subprocess_res = run_subprocess(exe_name, after_double_dash_raw);
 #else
 		int term_signal = 0;
@@ -5104,7 +5104,7 @@ end_of_code_gen:;
 				}
 			}
 		}
-#if !defined(GB_SYSTEM_WINDOWS)
+#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 		if (term_signal) {
 			struct rlimit limit = { 0, 0, };
 			setrlimit(RLIMIT_CORE, &limit);

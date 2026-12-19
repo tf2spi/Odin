@@ -779,7 +779,7 @@ gb_internal String16 string_to_string16(gbAllocator a, String s) {
 	return make_string16(text, len);
 }
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 gb_internal String16 string_to_win32_path(gbAllocator a, String s) {
 	String16 s16 = string_to_string16(a, s);
 	isize len = s16.len;

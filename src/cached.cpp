@@ -6,7 +6,7 @@ gb_internal GB_COMPARE_PROC(string_cmp) {
 
 gb_internal bool recursively_delete_directory(String const &path) {
 	gbAllocator ha = heap_allocator();
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	String pattern = concatenate_strings(ha, path, str_lit("\\*"));
 	String16 wpattern = string_to_win32_path(ha, pattern);
 	gb_free(ha, pattern.text);
@@ -138,7 +138,7 @@ gb_internal u64 crc64_with_seed(void const *data, isize len, u64 seed) {
 }
 
 gb_internal bool check_if_exists_directory_otherwise_create(String const &str) {
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	String16 wstr = string_to_win32_path(permanent_allocator(), str);
 	wchar_t *wstr_c = alloc_wstring(permanent_allocator(), wstr);
 	return CreateDirectoryW(wstr_c, nullptr);
@@ -153,7 +153,7 @@ gb_internal bool check_if_exists_directory_otherwise_create(String const &str) {
 }
 
 gb_internal bool cache_copy_file(String from, String to) {
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	String16 wfrom = string_to_win32_path(temporary_allocator(), from);
 	String16 wto   = string_to_win32_path(temporary_allocator(), to);
 	return CopyFileW(cast(wchar_t *)wfrom.text, cast(wchar_t *)wto.text, false) != 0;
@@ -354,7 +354,7 @@ gb_internal bool try_copy_executable_from_cache(void) {
 }
 
 
-#if !defined(GB_SYSTEM_WINDOWS)
+#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 extern char **environ;
 #endif
 
@@ -368,7 +368,7 @@ gb_internal Array<String> cache_gather_files(Checker *c) {
 		}
 	}
 
-	#if defined(GB_SYSTEM_WINDOWS)
+	#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 		if (build_context.has_resource) {
 			String res_path = {};
 			if (build_context.build_paths[BuildPath_RC].basename == "")  {
@@ -442,7 +442,7 @@ gb_internal Array<String> cache_gather_args(Array<String> const &args) {
 gb_internal Array<String> cache_gather_envs() {
 	auto envs = array_make<String>(heap_allocator());
 	{
-	#if defined(GB_SYSTEM_WINDOWS)
+	#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 		wchar_t *strings = GetEnvironmentStringsW();
 		defer (FreeEnvironmentStringsW(strings));
 

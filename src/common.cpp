@@ -983,7 +983,7 @@ gb_internal LoadedFileError load_file_32(String fullpath, bool confined, LoadedF
 		return LoadedFile_Empty;
 	}
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	if (!copy_file_contents) {
 		HANDLE file_mapping = CreateFileMappingW(h, nullptr, PAGE_READONLY, 0, 0, nullptr);
 		confine_close(h);

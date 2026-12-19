@@ -1,4 +1,4 @@
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 #include <llvm-c/Config/llvm-config.h>
 #else
 #include <llvm/Config/llvm-config.h>

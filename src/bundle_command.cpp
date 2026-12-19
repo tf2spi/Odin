@@ -368,7 +368,7 @@ gb_internal String android_newest_sdk_dir(String dir, String prefix, String key,
 }
 
 gb_internal void android_remove_directory(String path) {
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	String16 wpath = string_to_win32_path(temporary_allocator(), path);
 	RemoveDirectoryW(alloc_wstring(temporary_allocator(), wpath));
 #else

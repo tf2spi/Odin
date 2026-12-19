@@ -1506,7 +1506,7 @@ gb_internal void init_universal(void) {
 			int minor    = 0;
 			int revision = 0;
 
-		#if defined(GB_SYSTEM_WINDOWS)
+		#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 			sscanf_s(cast(const char *)(build_context.minimum_os_version_string.text), "%d.%d.%d", &major, &minor, &revision);
 		#else
 			sscanf(cast(const char *)(build_context.minimum_os_version_string.text), "%d.%d.%d", &major, &minor, &revision);

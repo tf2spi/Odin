@@ -15,6 +15,7 @@ enum TargetOsKind : u16 {
 	TargetOs_Invalid,
 
 	TargetOs_windows,
+	TargetOs_cygwin,
 	TargetOs_darwin,
 	TargetOs_linux,
 	TargetOs_freebsd,
@@ -40,6 +41,7 @@ gb_global String target_os_names[TargetOs_COUNT] = {
 	str_lit("freebsd"),
 	str_lit("openbsd"),
 	str_lit("netbsd"),
+	str_lit("cygwin"),
 
 	str_lit("wasi"),
 	str_lit("js"),
@@ -136,7 +138,7 @@ struct MicroarchFeatureList {
 	String features;
 };
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	#include <llvm-c/Config/llvm-config.h>
 #else
 	#include <llvm/Config/llvm-config.h>
@@ -782,6 +784,12 @@ gb_global TargetMetrics target_windows_amd64 = {
 	8, 8, AMD64_MAX_ALIGNMENT, 512,
 	str_lit("x86_64-pc-windows-msvc"),
 };
+gb_global TargetMetrics target_cygwin_amd64 = {
+	TargetOs_cygwin,
+	TargetArch_amd64,
+	8, 8, AMD64_MAX_ALIGNMENT, 512,
+	str_lit("x86_64-pc-windows-msvc"),
+};
 
 gb_global TargetMetrics target_linux_i386 = {
 	TargetOs_linux,
@@ -995,6 +1003,7 @@ gb_global NamedTargetMetrics named_targets[] = {
 
 	{ str_lit("windows_i386"),        &target_windows_i386   },
 	{ str_lit("windows_amd64"),       &target_windows_amd64  },
+	{ str_lit("cygwin_amd64"),        &target_cygwin_amd64  },
 
 	{ str_lit("freebsd_i386"),        &target_freebsd_i386   },
 	{ str_lit("freebsd_amd64"),       &target_freebsd_amd64  },
@@ -1355,7 +1364,7 @@ gb_internal String internal_odin_root_dir(void) {
 		len = readlink("/proc/curproc/exe", &path_buf[0], path_buf.count);
 #elif defined(GB_SYSTEM_DRAGONFLYBSD)
 		len = readlink("/proc/curproc/file", &path_buf[0], path_buf.count);
-#elif defined(GB_SYSTEM_LINUX)
+#elif defined(GB_SYSTEM_LINUX) || defined(GB_SYSTEM_CYGWIN)
 		len = readlink("/proc/self/exe", &path_buf[0], path_buf.count);
 #elif defined(GB_SYSTEM_OPENBSD)
 		int error;
@@ -1893,7 +1902,9 @@ gb_internal void init_build_context(TargetMetrics *cross_target, Subtarget subta
 	TargetMetrics *metrics = nullptr;
 
 	#if defined(GB_ARCH_64_BIT)
-		#if defined(GB_SYSTEM_WINDOWS)
+		#if defined(GB_SYSTEM_CYGWIN)
+			metrics = &target_cygwin_amd64;
+		#elif defined(GB_SYSTEM_WINDOWS)
 			metrics = &target_windows_amd64;
 		#elif defined(GB_SYSTEM_OSX)
 			#if defined(GB_CPU_ARM)
@@ -2266,7 +2277,7 @@ gb_internal void init_build_context(TargetMetrics *cross_target, Subtarget subta
 	}
 }
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 // NOTE(IC): In order to find Visual C++ paths without relying on environment variables.
 // NOTE(Jeroen): No longer needed in `main.cpp -> linker_stage`. We now resolve those paths in `init_build_paths`.
 #include "microsoft_craziness.h"
@@ -2467,7 +2478,7 @@ gb_internal bool init_build_paths(String init_filename) {
 		return true;
 	}
 
-	#if defined(GB_SYSTEM_WINDOWS)
+	#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	if (bc->metrics.os == TargetOs_windows) {
 		if (bc->resource_filepath.len > 0) {
 			bc->build_paths[BuildPath_RES] = path_from_string(ha, bc->resource_filepath);

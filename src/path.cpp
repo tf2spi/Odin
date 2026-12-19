@@ -1,7 +1,7 @@
 /*
 	Path handling utilities.
 */
-#if !defined(GB_SYSTEM_WINDOWS)
+#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 #include <unistd.h>
 #endif
 
@@ -30,7 +30,7 @@ gb_internal String remove_directory_from_path(String const &s) {
 }
 
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 gb_global SRWLOCK cwd_lock;
 
 String get_working_directory(gbAllocator allocator) {
@@ -124,7 +124,7 @@ gb_internal String directory_from_path(String const &s) {
 	return substring(s, 0, 0);
 }
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	gb_internal bool path_is_directory(String path) {
 		gbAllocator a = heap_allocator();
 		String16 wstr = string_to_win32_path(a, path);
@@ -412,7 +412,7 @@ gb_internal bool path_file_id(String path, FileId *id) {
 	if (path.len == 0) {
 		return false;
 	}
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	gbAllocator ha = heap_allocator();
 	String16 wpath = string_to_win32_path(ha, path);
 	defer (gb_free(ha, wpath.text));
@@ -672,7 +672,7 @@ gb_internal int file_info_name_cmp(void const *x, void const *y) {
 	return string_compare(a->name, b->name);
 }
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 gb_internal ReadDirectoryError read_directory(String path, Array<FileInfo> *fi) {
 	GB_ASSERT(fi != nullptr);
 
@@ -767,7 +767,7 @@ gb_internal ReadDirectoryError read_directory(String path, Array<FileInfo> *fi) 
 	array_sort(*fi, file_info_name_cmp);
 	return ReadDirectory_None;
 }
-#elif defined(GB_SYSTEM_LINUX) || defined(GB_SYSTEM_OSX) || defined(GB_SYSTEM_FREEBSD) || defined(GB_SYSTEM_OPENBSD) || defined(GB_SYSTEM_NETBSD)
+#elif defined(GB_SYSTEM_LINUX) || defined(GB_SYSTEM_OSX) || defined(GB_SYSTEM_FREEBSD) || defined(GB_SYSTEM_OPENBSD) || defined(GB_SYSTEM_NETBSD) || defined(GB_SYSTEM_CYGWIN)
 
 #include <dirent.h>
 
@@ -864,7 +864,7 @@ enum ConfineKind {
 	ConfineKind_Link,
 };
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 typedef HANDLE ConfineHandle;
 gb_global ConfineHandle const CONFINE_NO_HANDLE = INVALID_HANDLE_VALUE;
 
@@ -1067,14 +1067,14 @@ gb_internal void confine_close(ConfineHandle h) {
 	if (h == CONFINE_NO_HANDLE) {
 		return;
 	}
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	CloseHandle(h);
 #else
 	close(h);
 #endif
 }
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 gb_internal ConfineResult confine__win32_error(DWORD err) {
 	switch (err) {
 	case ERROR_FILE_NOT_FOUND:
@@ -1809,7 +1809,7 @@ gb_internal ReadDirectoryError confine_read_directory(String path, Array<FileInf
 	gbAllocator a = heap_allocator();
 	array_init(fi, a, 0, 100);
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	u64 buf[64*1024/8];
 	FILE_INFO_BY_HANDLE_CLASS cls = FileIdBothDirectoryRestartInfo;
 	bool failed = false;
@@ -1904,7 +1904,7 @@ gb_internal ReadDirectoryError confine_read_directory(String path, Array<FileInf
 	return ReadDirectory_None;
 }
 
-#if !defined(GB_SYSTEM_WINDOWS)
+#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 gb_internal bool write_directory(String path) {
 	char const *pathname = (char *) path.text;
 
@@ -1948,6 +1948,7 @@ struct OverlayEntry {
 gb_global Array<OverlayEntry> global_overlays;
 
 gb_internal bool overlay_path_eq(String const &a, String const &b) {
+	// On cygwin, paths are also usually case-sensitive
 #if defined(GB_SYSTEM_WINDOWS)
 	return str_eq_ignore_case(a, b);
 #else

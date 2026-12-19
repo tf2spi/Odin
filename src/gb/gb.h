@@ -58,7 +58,7 @@ extern "C" {
 	#define GB_IS_LITTLE_ENDIAN (!GB_IS_BIG_ENDIAN)
 #endif
 
-#if defined(_WIN32) || defined(_WIN64)
+#if (defined(_WIN32) || defined(_WIN64)) && !defined(__CYGWIN__)
 	#ifndef GB_SYSTEM_WINDOWS
 	#define GB_SYSTEM_WINDOWS 1
 	#endif
@@ -66,7 +66,7 @@ extern "C" {
 	#ifndef GB_SYSTEM_OSX
 	#define GB_SYSTEM_OSX 1
 	#endif
-#elif defined(__unix__)
+#elif defined(__unix__) || defined(__CYGWIN__)
 	#ifndef GB_SYSTEM_UNIX
 	#define GB_SYSTEM_UNIX 1
 	#endif
@@ -86,6 +86,13 @@ extern "C" {
 	#elif defined(__NetBSD__)
 		#ifndef GB_SYSTEM_NETBSD
 		#define GB_SYSTEM_NETBSD 1
+		#endif
+	#elif defined(__CYGWIN__)
+		#ifndef GB_SYSTEM_WINDOWS
+		#define GB_SYSTEM_WINDOWS 1
+		#endif
+		#ifndef GB_SYSTEM_CYGWIN
+		#define GB_SYSTEM_CYGWIN 1
 		#endif
 	#else
 		#error This UNIX operating system is not supported
@@ -205,7 +212,8 @@ extern "C" {
 	#endif
 
 	#include <intrin.h>
-#else
+#endif
+#if !defined(GB_SYSTEM_WINDOWS) || defined(GB_SYSTEM_CYGWIN)
 	#include <dlfcn.h>
 	#include <errno.h>
 	#include <fcntl.h>
@@ -215,7 +223,7 @@ extern "C" {
 	#endif
 	#include <stdlib.h> // NOTE(bill): malloc on linux
 	#include <sys/mman.h>
-	#if !defined(GB_SYSTEM_OSX) && !defined(__FreeBSD__) && !defined(__OpenBSD__) && !defined(__NetBSD__)
+	#if !defined(GB_SYSTEM_OSX) && !defined(__FreeBSD__) && !defined(__OpenBSD__) && !defined(__NetBSD__) && !defined(__CYGWIN__)
 		#include <sys/sendfile.h>
 	#endif
 	#include <sys/stat.h>
@@ -228,7 +236,6 @@ extern "C" {
 		#include <xmmintrin.h>
 	#endif
 #endif
-
 #if defined(GB_SYSTEM_OSX)
 	#include <mach/mach.h>
 	#include <mach/mach_init.h>
@@ -261,6 +268,12 @@ extern "C" {
 	#include <stdio.h>
 	#include <lwp.h>
 	#define lseek64 lseek
+#endif
+
+#if defined(GB_SYSTEM_CYGWIN)
+	#include <stdio.h>
+	#include <psapi.h>
+	_Static_assert(sizeof(off_t) == 8, "Expecting off_t to be 64-bits on Cygwin!");
 #endif
 
 #if defined(GB_SYSTEM_UNIX)
@@ -321,6 +334,7 @@ GB_STATIC_ASSERT(sizeof(usize) == sizeof(isize));
 
 // NOTE(bill): (u)intptr is only here for semantic reasons really as this library will only support 32/64 bit OSes.
 // NOTE(bill): Are there any modern OSes (not 16 bit) where intptr != isize ?
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 #if defined(_WIN64)
 	typedef signed   __int64  intptr;
 	typedef unsigned __int64 uintptr;
@@ -336,6 +350,7 @@ GB_STATIC_ASSERT(sizeof(usize) == sizeof(isize));
 
 	typedef _W64   signed int  intptr;
 	typedef _W64 unsigned int uintptr;
+#endif
 #else
 	typedef uintptr_t uintptr;
 	typedef  intptr_t  intptr;
@@ -4956,7 +4971,7 @@ u64 gb_murmur64_seed(void const *data_, isize len, u64 seed) {
 //
 //
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 
 	gb_internal wchar_t *gb__alloc_utf8_to_ucs2(gbAllocator a, char const *text, isize *w_len_) {
 		wchar_t *w_text = NULL;
@@ -5153,7 +5168,7 @@ u64 gb_murmur64_seed(void const *data_, isize len, u64 seed) {
 
 #else // POSIX
 	gb_internal GB_FILE_SEEK_PROC(gb__posix_file_seek) {
-		#if defined(GB_SYSTEM_OSX)
+		#if defined(GB_SYSTEM_OSX) || defined(GB_SYSTEM_CYGWIN)
 		i64 res = lseek(fd.i, offset, whence);
 		#else
 		i64 res = lseek64(fd.i, offset, whence);
@@ -5256,7 +5271,7 @@ gbFileError gb_file_new(gbFile *f, gbFileDescriptor fd, gbFileOperations ops, ch
 
 gbFileError gb_file_open_mode(gbFile *f, gbFileMode mode, char const *filename) {
 	gbFileError err;
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	err = gb__win32_file_open(&f->fd, &f->ops, mode, filename);
 #else
 	err = gb__posix_file_open(&f->fd, &f->ops, mode, filename);
@@ -5280,7 +5295,7 @@ gbFileError gb_file_close(gbFile *f) {
 	// TODO HACK(bill): Memory Leak!!!
 #endif
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	if (f->fd.p == INVALID_HANDLE_VALUE) {
 		return gbFileError_Invalid;
 	}
@@ -5374,7 +5389,8 @@ gb_global b32    gb__std_file_set;
 gb_global gbFile gb__std_files[gbFileStandard_Count];
 
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
+#error shouldn't reach here!
 
 gb_inline gbFile *gb_file_get_standard(gbFileStandardType std) {
 	if (!gb__std_file_set) {
@@ -5461,7 +5477,7 @@ gb_inline b32 gb_file_exists(char const *name) {
 
 
 
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 gbFileTime gb_file_last_write_time(char const *filepath) {
 	ULARGE_INTEGER li = {0};
 	FILETIME last_write_time = {0};
@@ -5682,7 +5698,7 @@ void gb_file_free_contents(gbFileContents *fc) {
 gb_inline b32 gb_path_is_absolute(char const *path) {
 	b32 result = false;
 	GB_ASSERT(path != NULL);
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	result = (gb_strlen(path) > 2) &&
 	          gb_char_is_alpha(path[0]) &&
 	          (path[1] == ':' && path[2] == GB_PATH_SEPARATOR);
@@ -5697,7 +5713,7 @@ gb_inline b32 gb_path_is_relative(char const *path) { return !gb_path_is_absolut
 gb_inline b32 gb_path_is_root(char const *path) {
 	b32 result = false;
 	GB_ASSERT(path != NULL);
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	result = gb_path_is_absolute(path) && (gb_strlen(path) == 3);
 #else
 	result = gb_path_is_absolute(path) && (gb_strlen(path) == 1);
@@ -5720,13 +5736,13 @@ gb_inline char const *gb_path_extension(char const *path) {
 }
 
 
-#if !defined(_WINDOWS_) && defined(GB_SYSTEM_WINDOWS)
+#if !defined(_WINDOWS_) && defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 GB_DLL_IMPORT DWORD WINAPI GetFullPathNameA(char const *lpFileName, DWORD nBufferLength, char *lpBuffer, char **lpFilePart);
 GB_DLL_IMPORT DWORD WINAPI GetFullPathNameW(wchar_t const *lpFileName, DWORD nBufferLength, wchar_t *lpBuffer, wchar_t **lpFilePart);
 #endif
 
 char *gb_path_get_full_name(gbAllocator a, char const *path) {
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 // TODO(bill): Make UTF-8
 	wchar_t *w_path = NULL;
 	wchar_t *w_fullpath = NULL;
@@ -6453,7 +6469,7 @@ gb_inline void gb_exit(u32 code) { exit(code); }
 #endif
 
 char const *gb_get_env(char const *name, gbAllocator allocator) {
-	#if defined(GB_SYSTEM_WINDOWS)
+	#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 		if (!name || !*name) {
 			return NULL;
 		} else {
@@ -6494,7 +6510,7 @@ char const *gb_get_env(char const *name, gbAllocator allocator) {
 
 
 gb_inline void gb_set_env(char const *name, char const *value) {
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	// TODO(bill): Should this be a Wide version?
 	SetEnvironmentVariableA(name, value);
 #else
@@ -6503,7 +6519,7 @@ gb_inline void gb_set_env(char const *name, char const *value) {
 }
 
 gb_inline void gb_unset_env(char const *name) {
-#if defined(GB_SYSTEM_WINDOWS)
+#if defined(GB_SYSTEM_WINDOWS) && !defined(GB_SYSTEM_CYGWIN)
 	// TODO(bill): Should this be a Wide version?
 	SetEnvironmentVariableA(name, NULL);
 #else
